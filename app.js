@@ -31,6 +31,9 @@
     date: {
       isValid: (value) => value !== "" && value >= todayISO(),
     },
+    time: {
+      isValid: (value) => value !== "",
+    },
     age: {
       isValid: (value) => value !== "" && Number(value) >= 0 && Number(value) <= 120,
     },
@@ -83,6 +86,7 @@
       name: dom.form.name.value.trim(),
       phone: dom.form.phone.value.trim(),
       date: dom.form.date.value,
+      time: dom.form.time.value,
       age: dom.form.age.value,
       gender: getSelectedGender(),
       address: dom.form.address.value.trim(),
