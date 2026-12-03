@@ -18,10 +18,7 @@
    * Paste a teammate's ngrok webhook URL as another line to mirror bookings.
    */
   const WEBHOOK_URLS = [
-    // Clinic A (mine)
-    "https://attitude-blighted-stunned.ngrok-free.dev/webhook/189bbb0c-e5a0-46e3-b281-472dd8186438",
-    // Clinic B (teammate) — test URL: only works while their editor is listening
-    "https://retract-monsieur-jovial.ngrok-free.dev/webhook-test/Clinic",
+    "https://n8n-3xa6.srv2188296.hstgr.cloud/webhook/clinic-booking",
   ];
 
   const VALIDATION_RULES = {
