@@ -43,6 +43,9 @@
       // Optional: valid only when filled, empty is fine.
       isValid: (value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
     },
+    service: {
+      isValid: (value) => value.length >= 2,
+    },
     gender: {
       isValid: () => getSelectedGender() !== null,
     },
@@ -120,7 +123,6 @@
       gender: getSelectedGender(),
       address: dom.form.address.value.trim(),
       email: dom.form.email.value.trim(),
-      doctor: dom.form.doctor.value.trim(),
       service: dom.form.service.value.trim(),
     };
   }
