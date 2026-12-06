@@ -304,6 +304,11 @@
     showSection("error");
   }
 
+  /** True when the workflow rejected the slot and offered alternatives. */
+  function hasSuggestedSlots(reply) {
+    return Boolean(reply) && Array.isArray(reply.suggestions) && reply.suggestions.length > 0;
+  }
+
   /* ==========================================================
      Validation
      ========================================================== */
@@ -343,7 +348,7 @@
     try {
       const reply = await sendBooking(payload);
 
-      if (reply && reply.available === false) {
+      if (reply && (reply.available === false || hasSuggestedSlots(reply))) {
         showUnavailable(reply);
       } else if (reply && reply.success === false) {
         showError(reply.message);
