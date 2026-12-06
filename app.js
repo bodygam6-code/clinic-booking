@@ -152,7 +152,10 @@
 
   /** True for bodies the workflow sends on purpose (success, slot, validation). */
   function isWorkflowReply(reply) {
-    return Boolean(reply) && (typeof reply.available === "boolean" || reply.success === false);
+    return (
+      Boolean(reply) &&
+      (typeof reply.available === "boolean" || typeof reply.success === "boolean")
+    );
   }
 
   /** Sends the payload to one webhook and returns its JSON reply. */
@@ -212,11 +215,7 @@
       }
     }
 
-    return (
-      replies.find((reply) => typeof reply.available === "boolean") ||
-      replies.find((reply) => reply.success === false) ||
-      null
-    );
+    return replies.find(isWorkflowReply) || null;
   }
 
   /* ==========================================================
