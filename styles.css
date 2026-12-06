@@ -306,8 +306,7 @@ body {
 }
 
 /* 6. Result screens (success / error)
-   ---------------------------------------------------- */
-.screen {
+   ---------------------------------------------------- */.screen {
   text-align: center;
   padding: 36px 20px;
 }
@@ -378,4 +377,48 @@ body {
 .page-header,
 .card {
   animation: card-enter 0.5s ease-out both;
+}
+
+/* 8. Unavailable slot suggestions
+   ---------------------------------------------------- */
+.screen__title--warning {
+  color: #b45309;
+}
+
+.suggestions {
+  margin-top: 18px;
+}
+
+.suggestions__title {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.suggestions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.suggestion-btn {
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  color: var(--color-primary-dark);
+  background: var(--color-primary-light);
+  border: 1.5px solid var(--color-primary);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.suggestion-btn:hover {
+  background: #bfe9e6;
+}
+
+.suggestion-btn:active {
+  transform: scale(0.96);
 }

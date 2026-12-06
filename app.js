@@ -4,7 +4,9 @@
  * Flow:
  *   1. Patient fills the form (validated before submit).
  *   2. Payload is sent as JSON to the n8n webhook.
- *   3. A success or error screen is shown.
+ *   3. The workflow reply decides what the patient sees:
+ *        - available: true  → success screen (with the workflow's message)
+ *        - available: false → unavailable screen with suggested times
  */
 (function () {
   "use strict";
@@ -15,7 +17,7 @@
 
   /**
    * Booking webhooks — every booking is sent to ALL URLs in this list.
-   * Paste a teammate's ngrok webhook URL as another line to mirror bookings.
+   * Paste a teammate's webhook URL as another line to mirror bookings.
    */
   const WEBHOOK_URLS = [
     "https://n8n-3xa6.srv2188296.hstgr.cloud/webhook/clinic-booking",
@@ -47,6 +49,7 @@
 
   const SUBMIT_BUTTON_LABEL = "✅ تأكيد الحجز";
   const SENDING_BUTTON_LABEL = "جاري إرسال الحجز...";
+  const FALLBACK_UNAVAILABLE_MESSAGE = "الوقت المطلوب غير متاح، جرّب وقت تاني.";
 
   /* ==========================================================
      DOM references
@@ -56,13 +59,18 @@
     form: document.getElementById("booking-form"),
     submitButton: document.getElementById("submit-button"),
     dateInput: document.getElementById("date"),
+    timeInput: document.getElementById("time"),
 
     sections: {
       booking: document.getElementById("booking-section"),
       success: document.getElementById("success-screen"),
+      unavailable: document.getElementById("unavailable-screen"),
       error: document.getElementById("error-screen"),
     },
     successDetails: document.getElementById("success-details"),
+    unavailableDetails: document.getElementById("unavailable-details"),
+    suggestionsBox: document.getElementById("suggestions-box"),
+    suggestionsList: document.getElementById("suggestions-list"),
   };
 
   /* ==========================================================
@@ -107,7 +115,7 @@
      API — n8n webhooks (sent to every URL in WEBHOOK_URLS)
      ========================================================== */
 
-  /** Sends the payload to one webhook; throws on HTTP errors. */
+  /** Sends the payload to one webhook and returns its JSON reply. */
   async function deliverBooking(url, payload) {
     const response = await fetch(url, {
       method: "POST",
@@ -122,10 +130,21 @@
     if (!response.ok) {
       throw new Error(`Webhook responded with HTTP ${response.status}`);
     }
+
+    return parseJsonOrNull(response);
+  }
+
+  async function parseJsonOrNull(response) {
+    try {
+      return await response.json();
+    } catch {
+      return null;
+    }
   }
 
   /**
    * Sends the booking to all webhooks in parallel.
+   * Returns the first meaningful workflow reply, or null.
    * Succeeds if at least one copy is delivered; reports the rest.
    */
   async function sendBooking(payload) {
@@ -133,14 +152,23 @@
       WEBHOOK_URLS.map((url) => deliverBooking(url, payload))
     );
 
-    const delivered = results.filter((result) => result.status === "fulfilled");
-    if (delivered.length === 0) {
-      throw new Error("No webhook accepted the booking");
-    }
-
     results
       .filter((result) => result.status === "rejected")
       .forEach((result) => console.warn("A webhook copy failed:", result.reason));
+
+    const replies = results
+      .filter((result) => result.status === "fulfilled")
+      .map((result) => result.value)
+      .filter(Boolean);
+
+    if (replies.length === 0) {
+      const anyDelivered = results.some((result) => result.status === "fulfilled");
+      if (!anyDelivered) {
+        throw new Error("No webhook accepted the booking");
+      }
+    }
+
+    return replies.find((reply) => typeof reply.available === "boolean") || null;
   }
 
   /* ==========================================================
@@ -179,11 +207,48 @@
       : SUBMIT_BUTTON_LABEL;
   }
 
-  function showSuccess(payload) {
-    dom.successDetails.textContent =
-      `يا هلا ${payload.name} 👋 هنتواصل معاك على ${payload.phone} ` +
-      `لتأكيد موعد يوم ${payload.date}.`;
+  /** Shows the success screen, preferring the workflow's own message. */
+  function showSuccess(payload, reply) {
+    dom.successDetails.textContent = reply?.message
+      ? reply.message
+      : `يا هلا ${payload.name} 👋 هنتواصل معاك على ${payload.phone} ` +
+        `لتأكيد موعد يوم ${payload.date} الساعة ${payload.time}.`;
     showSection("success");
+  }
+
+  /** Shows the unavailable screen with clickable alternative times. */
+  function showUnavailable(reply) {
+    dom.unavailableDetails.textContent = reply?.message || FALLBACK_UNAVAILABLE_MESSAGE;
+
+    const suggestions = Array.isArray(reply?.suggestions) ? reply.suggestions : [];
+    renderSuggestions(suggestions);
+
+    showSection("unavailable");
+  }
+
+  function renderSuggestions(suggestions) {
+    dom.suggestionsList.replaceChildren();
+
+    suggestions
+      .filter((slot) => slot && slot.time)
+      .forEach((slot) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "suggestion-btn";
+        button.textContent = slot.label || slot.time;
+        button.addEventListener("click", () => chooseSuggestedTime(slot.time));
+        dom.suggestionsList.appendChild(button);
+      });
+
+    dom.suggestionsBox.hidden = dom.suggestionsList.childElementCount === 0;
+  }
+
+  /** Applies a suggested slot and returns the patient to the form. */
+  function chooseSuggestedTime(time) {
+    dom.timeInput.value = time;
+    showSection("booking");
+    dom.timeInput.focus();
+    dom.timeInput.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function showError() {
@@ -219,20 +284,27 @@
     dom.dateInput.min = todayISO();
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!validateForm()) return;
 
     const payload = buildPayload(readFormValues());
     setSending(true);
 
-    sendBooking(payload)
-      .then(() => showSuccess(payload))
-      .catch((error) => {
-        console.error("Booking submission failed:", error);
-        showError();
-      })
-      .finally(() => setSending(false));
+    try {
+      const reply = await sendBooking(payload);
+
+      if (reply && reply.available === false) {
+        showUnavailable(reply);
+      } else {
+        showSuccess(payload, reply);
+      }
+    } catch (error) {
+      console.error("Booking submission failed:", error);
+      showError();
+    } finally {
+      setSending(false);
+    }
   }
 
   function handleReset() {
@@ -247,6 +319,7 @@
     dom.form.addEventListener("input", (event) => clearFieldError(event.target));
 
     document.getElementById("new-booking-button").addEventListener("click", handleReset);
+    document.getElementById("edit-booking-button").addEventListener("click", () => showSection("booking"));
     document.getElementById("retry-button").addEventListener("click", () => showSection("booking"));
   }
 

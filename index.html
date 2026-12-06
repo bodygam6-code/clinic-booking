@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <main class="container">
@@ -101,6 +101,20 @@
       <button class="screen__action screen__action--secondary" type="button" id="new-booking-button">📋 حجز موعد آخر</button>
     </section>
 
+    <!-- شاشة الوقت غير متاح -->
+    <section class="card screen" id="unavailable-screen" aria-label="الوقت غير متاح" hidden>
+      <span class="screen__icon" aria-hidden="true">🕒</span>
+      <h2 class="screen__title screen__title--warning">الوقت ده مش متاح</h2>
+      <p class="screen__details" id="unavailable-details"></p>
+
+      <div class="suggestions" id="suggestions-box" hidden>
+        <p class="suggestions__title">اختر ميعاد بديل:</p>
+        <div class="suggestions__list" id="suggestions-list"></div>
+      </div>
+
+      <button class="screen__action" type="button" id="edit-booking-button">✏️ تعديل بيانات الحجز</button>
+    </section>
+
     <!-- شاشة الخطأ -->
     <section class="card screen" id="error-screen" aria-label="خطأ في الإرسال" hidden>
       <span class="screen__icon" aria-hidden="true">⚠️</span>
@@ -112,6 +126,6 @@
     <footer class="page-footer">© العيادة — جميع الحقوق محفوظة</footer>
   </main>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
