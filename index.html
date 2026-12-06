@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <main class="container">
@@ -54,8 +54,9 @@
 
         <div class="form__field">
           <label class="form__label" for="time">وقت الحجز <span class="form__required" aria-hidden="true">*</span></label>
-          <input class="form__input" type="time" id="time" name="time" required>
-          <p class="form__error" data-error-for="time">اختر وقت الحجز</p>
+          <input class="form__input" type="time" id="time" name="time"
+                 min="10:00" max="19:30" step="1800" required>
+          <p class="form__error" data-error-for="time">المواعيد من 10:00 صباحًا حتى 7:30 مساءً، كل 30 دقيقة</p>
         </div>
 
         <div class="form__field">
@@ -119,13 +120,13 @@
     <section class="card screen" id="error-screen" aria-label="خطأ في الإرسال" hidden>
       <span class="screen__icon" aria-hidden="true">⚠️</span>
       <h2 class="screen__title screen__title--error">حصلت مشكلة في الإرسال</h2>
-      <p class="screen__details">اتأكد من اتصالك بالإنترنت وحاول تاني، أو تواصل مع العيادة مباشرة.</p>
+      <p class="screen__details" id="error-details">اتأكد من اتصالك بالإنترنت وحاول تاني، أو تواصل مع العيادة مباشرة.</p>
       <button class="screen__action" type="button" id="retry-button">🔄 إعادة المحاولة</button>
     </section>
 
     <footer class="page-footer">© العيادة — جميع الحقوق محفوظة</footer>
   </main>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

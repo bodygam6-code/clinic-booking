@@ -34,7 +34,7 @@
       isValid: (value) => value !== "" && value >= todayISO(),
     },
     time: {
-      isValid: (value) => value !== "",
+      isValid: (value) => isBookableTime(value),
     },
     age: {
       isValid: (value) => value !== "" && Number(value) >= 0 && Number(value) <= 120,
@@ -50,6 +50,13 @@
   const SUBMIT_BUTTON_LABEL = "✅ تأكيد الحجز";
   const SENDING_BUTTON_LABEL = "جاري إرسال الحجز...";
   const FALLBACK_UNAVAILABLE_MESSAGE = "الوقت المطلوب غير متاح، جرّب وقت تاني.";
+  const FALLBACK_ERROR_MESSAGE =
+    "اتأكد من اتصالك بالإنترنت وحاول تاني، أو تواصل مع العيادة مباشرة.";
+
+  /** Working hours the n8n workflow accepts (24h, 30-minute slots). */
+  const OPENING_TIME = "10:00";
+  const CLOSING_TIME = "19:30";
+  const SLOT_MINUTES = 30;
 
   /* ==========================================================
      DOM references
@@ -69,6 +76,7 @@
     },
     successDetails: document.getElementById("success-details"),
     unavailableDetails: document.getElementById("unavailable-details"),
+    errorDetails: document.getElementById("error-details"),
     suggestionsBox: document.getElementById("suggestions-box"),
     suggestionsList: document.getElementById("suggestions-list"),
   };
@@ -87,6 +95,15 @@
   function getSelectedGender() {
     const checked = dom.form.querySelector('input[name="gender"]:checked');
     return checked ? checked.value : null;
+  }
+
+  /** True when the time is inside working hours and on a 30-minute slot. */
+  function isBookableTime(value) {
+    if (!/^\d{2}:\d{2}$/.test(value)) return false;
+    if (value < OPENING_TIME || value > CLOSING_TIME) return false;
+
+    const [, minutes] = value.split(":").map(Number);
+    return minutes % SLOT_MINUTES === 0;
   }
 
   function readFormValues() {
@@ -115,6 +132,20 @@
      API — n8n webhooks (sent to every URL in WEBHOOK_URLS)
      ========================================================== */
 
+  /** Error thrown when a webhook response carries no usable workflow reply. */
+  class WebhookError extends Error {
+    constructor(status, reply) {
+      super(`Webhook responded with HTTP ${status}`);
+      this.name = "WebhookError";
+      this.reply = reply;
+    }
+  }
+
+  /** True for bodies the workflow sends on purpose (success, slot, validation). */
+  function isWorkflowReply(reply) {
+    return Boolean(reply) && (typeof reply.available === "boolean" || reply.success === false);
+  }
+
   /** Sends the payload to one webhook and returns its JSON reply. */
   async function deliverBooking(url, payload) {
     const response = await fetch(url, {
@@ -127,11 +158,15 @@
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-      throw new Error(`Webhook responded with HTTP ${response.status}`);
+    const reply = await parseJsonOrNull(response);
+
+    // A "slot unavailable" or "validation" reply may come with a 4xx status,
+    // but it is still a real answer from the workflow — keep it.
+    if (!response.ok && !isWorkflowReply(reply)) {
+      throw new WebhookError(response.status, reply);
     }
 
-    return parseJsonOrNull(response);
+    return reply;
   }
 
   async function parseJsonOrNull(response) {
@@ -168,7 +203,11 @@
       }
     }
 
-    return replies.find((reply) => typeof reply.available === "boolean") || null;
+    return (
+      replies.find((reply) => typeof reply.available === "boolean") ||
+      replies.find((reply) => reply.success === false) ||
+      null
+    );
   }
 
   /* ==========================================================
@@ -251,7 +290,9 @@
     dom.timeInput.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  function showError() {
+  /** Shows the error screen, optionally with the workflow's validation message. */
+  function showError(message) {
+    dom.errorDetails.textContent = message || FALLBACK_ERROR_MESSAGE;
     showSection("error");
   }
 
@@ -296,6 +337,8 @@
 
       if (reply && reply.available === false) {
         showUnavailable(reply);
+      } else if (reply && reply.success === false) {
+        showError(reply.message);
       } else {
         showSuccess(payload, reply);
       }
