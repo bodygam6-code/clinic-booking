@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <main class="container">
@@ -88,6 +88,29 @@
           <p class="form__error" data-error-for="address">من فضلك اكتب العنوان</p>
         </div>
 
+        <div class="form__optional">
+          <p class="form__optional-title">بيانات إضافية <span>(اختياري)</span></p>
+
+          <div class="form__field">
+            <label class="form__label" for="email">البريد الإلكتروني</label>
+            <input class="form__input" type="email" id="email" name="email"
+                   placeholder="example@email.com" autocomplete="email">
+            <p class="form__error" data-error-for="email">اكتب بريدًا إلكترونيًا صحيحًا أو اتركه فاضي</p>
+          </div>
+
+          <div class="form__field">
+            <label class="form__label" for="doctor">الطبيب</label>
+            <input class="form__input" type="text" id="doctor" name="doctor"
+                   placeholder="اسم الطبيب لو تحب">
+          </div>
+
+          <div class="form__field">
+            <label class="form__label" for="service">الخدمة المطلوبة</label>
+            <input class="form__input" type="text" id="service" name="service"
+                   placeholder="مثال: كشف، استشارة، متابعة">
+          </div>
+        </div>
+
         <button class="form__submit" type="submit" id="submit-button">✅ تأكيد الحجز</button>
 
         <p class="form__note">بياناتك محفوظة بسرية وتُستخدم فقط لتأكيد الحجز</p>
@@ -127,6 +150,6 @@
     <footer class="page-footer">© العيادة — جميع الحقوق محفوظة</footer>
   </main>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

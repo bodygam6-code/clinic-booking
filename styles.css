@@ -219,7 +219,6 @@ body {
   display: flex;
   gap: 12px;
 }
-
 .radio-option {
   flex: 1;
   display: flex;
@@ -305,8 +304,28 @@ body {
   text-align: center;
 }
 
+/* Optional details block */
+.form__optional {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.form__optional-title {
+  margin-bottom: 14px;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.form__optional-title span {
+  font-weight: 600;
+  color: var(--color-text-faint);
+}
+
 /* 6. Result screens (success / error)
-   ---------------------------------------------------- */.screen {
+   ---------------------------------------------------- */
+.screen {
   text-align: center;
   padding: 36px 20px;
 }

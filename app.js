@@ -39,6 +39,10 @@
     age: {
       isValid: (value) => value !== "" && Number(value) >= 0 && Number(value) <= 120,
     },
+    email: {
+      // Optional: valid only when filled, empty is fine.
+      isValid: (value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    },
     gender: {
       isValid: () => getSelectedGender() !== null,
     },
@@ -115,6 +119,9 @@
       age: dom.form.age.value,
       gender: getSelectedGender(),
       address: dom.form.address.value.trim(),
+      email: dom.form.email.value.trim(),
+      doctor: dom.form.doctor.value.trim(),
+      service: dom.form.service.value.trim(),
     };
   }
 
