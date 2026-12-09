@@ -351,8 +351,8 @@
 
   /** Builds a label like "السبت 2026-12-12 — فاضل 12 دور". */
   function describeDay(day) {
-    const dateLabel =
-      day.label || `${day.dayName || arabicDayName(day.date)} ${day.date}`;
+    const dayName = day.day || day.dayName || arabicDayName(day.date);
+    const dateLabel = `${dayName} ${day.date}`;
     const remaining = day.remaining ?? day.remainingSlots ?? day.slotsLeft ?? day.availableSlots;
 
     return remaining === undefined || remaining === null
