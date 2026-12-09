@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
   <main class="container">
@@ -49,10 +49,11 @@
         </div>
 
         <div class="form__field">
-          <label class="form__label" for="date">تاريخ الحجز <span class="form__required" aria-hidden="true">*</span></label>
-          <input class="form__input" type="date" id="date" name="date" required>
+          <p class="form__label" id="date-label">تاريخ الحجز <span class="form__required" aria-hidden="true">*</span></p>
+          <input type="hidden" id="date" name="date">
+          <div class="day-picker" id="day-picker" role="radiogroup" aria-labelledby="date-label"></div>
           <p class="form__hint">الحجز متاح أيام السبت والثلاثاء فقط، خلال 30 يوم من النهارده</p>
-          <p class="form__error" data-error-for="date">العيادة بتشتغل السبت والثلاثاء بس</p>
+          <p class="form__error" data-error-for="date">اختار يوم من الأيام المتاحة</p>
         </div>
 
         <div class="form__field">
@@ -175,6 +176,6 @@
     <footer class="page-footer">© العيادة — جميع الحقوق محفوظة</footer>
   </main>
 
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

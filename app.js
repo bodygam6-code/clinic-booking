@@ -33,6 +33,11 @@
     "الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت",
   ];
 
+  const ARABIC_MONTH_NAMES = [
+    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+  ];
+
   const VALIDATION_RULES = {
     name: {
       isValid: (value) => value.length >= 3,
@@ -76,6 +81,7 @@
     form: document.getElementById("booking-form"),
     submitButton: document.getElementById("submit-button"),
     dateInput: document.getElementById("date"),
+    datePicker: document.getElementById("day-picker"),
 
     sections: {
       booking: document.getElementById("booking-section"),
@@ -139,6 +145,30 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     if (value < todayISO() || value > daysFromTodayISO(MAX_DAYS_AHEAD)) return false;
     return BOOKING_DAYS.includes(parseISODate(value).getDay());
+  }
+
+  /** Short label for a day card, e.g. "12 ديسمبر". */
+  function formatDayMonth(isoDate) {
+    const date = parseISODate(isoDate);
+    return `${date.getDate()} ${ARABIC_MONTH_NAMES[date.getMonth()]}`;
+  }
+
+  /** Every bookable day (Saturday / Tuesday) in the next 30 days. */
+  function getBookableDays() {
+    const days = [];
+    const today = new Date();
+
+    for (let offset = 0; offset <= MAX_DAYS_AHEAD; offset += 1) {
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+      if (!BOOKING_DAYS.includes(date.getDay())) continue;
+
+      days.push({
+        date: toLocalISO(date),
+        dayName: ARABIC_DAY_NAMES[date.getDay()],
+      });
+    }
+
+    return days;
   }
 
   /* ==========================================================
@@ -267,6 +297,10 @@
       control.classList.toggle("form__input--invalid", hasError);
     }
 
+    if (fieldName === "date") {
+      dom.datePicker.classList.toggle("day-picker--invalid", hasError);
+    }
+
     const message = dom.form.querySelector(`[data-error-for="${fieldName}"]`);
     if (message) {
       message.classList.toggle("form__error--visible", hasError);
@@ -282,6 +316,65 @@
     dom.submitButton.innerHTML = isSending
       ? '<span class="form__spinner"></span>' + SENDING_BUTTON_LABEL
       : SUBMIT_BUTTON_LABEL;
+  }
+
+  /* ==========================================================
+     Booking day picker
+     ========================================================== */
+
+  /** Renders a card for every bookable day, plus an extra suggested day. */
+  function renderDayPicker(extraDate) {
+    const days = getBookableDays();
+
+    // Keep a workflow-suggested day even if it falls outside the window.
+    if (extraDate && !days.some((day) => day.date === extraDate)) {
+      days.push({ date: extraDate, dayName: arabicDayName(extraDate) });
+      days.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    dom.datePicker.replaceChildren();
+    days.forEach((day) => dom.datePicker.appendChild(createDayCard(day)));
+
+    dom.datePicker.hidden = days.length === 0;
+    updateDaySelection();
+  }
+
+  /** Builds one selectable day card. */
+  function createDayCard(day) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "day-card";
+    card.dataset.date = day.date;
+    card.setAttribute("role", "radio");
+    card.setAttribute("aria-checked", "false");
+
+    const name = document.createElement("span");
+    name.className = "day-card__name";
+    name.textContent = day.dayName;
+
+    const date = document.createElement("span");
+    date.className = "day-card__date";
+    date.textContent = formatDayMonth(day.date);
+
+    card.append(name, date);
+    return card;
+  }
+
+  /** Stores the chosen day, refreshes the cards, and clears any error. */
+  function selectDay(dateISO) {
+    dom.dateInput.value = dateISO || "";
+    updateDaySelection();
+    setFieldError("date", false);
+  }
+
+  function updateDaySelection() {
+    const selected = dom.dateInput.value;
+
+    dom.datePicker.querySelectorAll(".day-card").forEach((card) => {
+      const isSelected = card.dataset.date === selected;
+      card.classList.toggle("day-card--selected", isSelected);
+      card.setAttribute("aria-checked", String(isSelected));
+    });
   }
 
   /** Shows the confirmation screen, highlighting the turn and expected time. */
@@ -362,11 +455,10 @@
 
   /** Applies a suggested day and returns the patient to the form. */
   function chooseDay(dateISO) {
-    dom.dateInput.value = dateISO;
-    setFieldError("date", false);
+    renderDayPicker(dateISO);
+    selectDay(dateISO);
     showSection("booking");
-    dom.dateInput.focus();
-    dom.dateInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    dom.datePicker.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function showError(message) {
@@ -409,11 +501,6 @@
   /* ==========================================================
      Event wiring
      ========================================================== */
-
-  function initDateLimits() {
-    dom.dateInput.min = todayISO();
-    dom.dateInput.max = daysFromTodayISO(MAX_DAYS_AHEAD);
-  }
 
   /** Chooses the screen that matches the workflow's reason. */
   function routeReply(reply, payload) {
@@ -460,14 +547,20 @@
 
   function handleReset() {
     dom.form.reset();
+    renderDayPicker();
     showSection("booking");
   }
 
   function init() {
-    initDateLimits();
+    renderDayPicker();
 
     dom.form.addEventListener("submit", handleSubmit);
     dom.form.addEventListener("input", (event) => clearFieldError(event.target));
+
+    dom.datePicker.addEventListener("click", (event) => {
+      const card = event.target.closest(".day-card");
+      if (card) selectDay(card.dataset.date);
+    });
 
     document.getElementById("new-booking-button").addEventListener("click", handleReset);
     document.getElementById("duplicate-done-button").addEventListener("click", handleReset);
