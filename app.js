@@ -2,11 +2,13 @@
  * Clinic booking page.
  *
  * Flow:
- *   1. Patient fills the form (validated before submit).
+ *   1. Patient picks a booking day (Saturday or Tuesday) and fills the form.
  *   2. Payload is sent as JSON to the n8n webhook.
  *   3. The workflow reply decides what the patient sees:
- *        - available: true  → success screen (with the workflow's message)
- *        - available: false → unavailable screen with suggested times
+ *        - success: true        → confirmation with turn + expected time
+ *        - reason "day_full"    → full-day screen with alternative days
+ *        - reason "duplicate"   → existing booking with its turn
+ *        - reason "validation"  → the workflow's validation message
  */
 (function () {
   "use strict";
@@ -23,6 +25,14 @@
     "https://n8n-3xa6.srv2188296.hstgr.cloud/webhook/clinic-booking",
   ];
 
+  /** The clinic works on Tuesday (2) and Saturday (6) only. */
+  const BOOKING_DAYS = [2, 6];
+  const MAX_DAYS_AHEAD = 30;
+
+  const ARABIC_DAY_NAMES = [
+    "الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت",
+  ];
+
   const VALIDATION_RULES = {
     name: {
       isValid: (value) => value.length >= 3,
@@ -31,20 +41,10 @@
       isValid: (value) => /^01[0125][0-9]{8}$/.test(value),
     },
     date: {
-      isValid: (value) => value !== "" && value >= todayISO(),
-    },
-    time: {
-      isValid: (value) => isBookableTime(value),
+      isValid: (value) => isBookableDate(value),
     },
     age: {
       isValid: (value) => value !== "" && Number(value) >= 0 && Number(value) <= 120,
-    },
-    email: {
-      // Optional: valid only when filled, empty is fine.
-      isValid: (value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-    },
-    service: {
-      isValid: (value) => value.length >= 2,
     },
     gender: {
       isValid: () => getSelectedGender() !== null,
@@ -52,18 +52,21 @@
     address: {
       isValid: (value) => value.length >= 3,
     },
+    service: {
+      isValid: (value) => value.length >= 2,
+    },
+    email: {
+      // Optional: valid only when filled, empty is fine.
+      isValid: (value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    },
   };
 
   const SUBMIT_BUTTON_LABEL = "✅ تأكيد الحجز";
   const SENDING_BUTTON_LABEL = "جاري إرسال الحجز...";
-  const FALLBACK_UNAVAILABLE_MESSAGE = "الوقت المطلوب غير متاح، جرّب وقت تاني.";
+  const FALLBACK_DAY_FULL_MESSAGE = "اليوم المطلوب اكتمل، اختار يوم تاني.";
+  const FALLBACK_DUPLICATE_MESSAGE = "عندك حجز بالفعل في العيادة.";
   const FALLBACK_ERROR_MESSAGE =
     "اتأكد من اتصالك بالإنترنت وحاول تاني، أو تواصل مع العيادة مباشرة.";
-
-  /** Working hours the n8n workflow accepts (24h, 30-minute slots). */
-  const OPENING_TIME = "10:00";
-  const CLOSING_TIME = "19:30";
-  const SLOT_MINUTES = 30;
 
   /* ==========================================================
      DOM references
@@ -73,44 +76,78 @@
     form: document.getElementById("booking-form"),
     submitButton: document.getElementById("submit-button"),
     dateInput: document.getElementById("date"),
-    timeInput: document.getElementById("time"),
 
     sections: {
       booking: document.getElementById("booking-section"),
       success: document.getElementById("success-screen"),
-      unavailable: document.getElementById("unavailable-screen"),
+      dayFull: document.getElementById("day-full-screen"),
+      duplicate: document.getElementById("duplicate-screen"),
       error: document.getElementById("error-screen"),
     },
+
     successDetails: document.getElementById("success-details"),
-    unavailableDetails: document.getElementById("unavailable-details"),
+    successSummary: document.getElementById("success-summary"),
+    successTurn: document.getElementById("success-turn"),
+    successExpectedTime: document.getElementById("success-expected-time"),
+    successHint: document.getElementById("success-hint"),
+
+    dayFullDetails: document.getElementById("day-full-details"),
+    availableDaysBox: document.getElementById("available-days-box"),
+    availableDaysList: document.getElementById("available-days-list"),
+
+    duplicateDetails: document.getElementById("duplicate-details"),
+    duplicateSummary: document.getElementById("duplicate-summary"),
+    duplicateTurn: document.getElementById("duplicate-turn"),
+    duplicateBookingId: document.getElementById("duplicate-booking-id"),
+
     errorDetails: document.getElementById("error-details"),
-    suggestionsBox: document.getElementById("suggestions-box"),
-    suggestionsList: document.getElementById("suggestions-list"),
   };
 
   /* ==========================================================
-     Helpers
+     Date helpers
      ========================================================== */
 
-  /** Returns today's date as "YYYY-MM-DD" in local time. */
-  function todayISO() {
-    const now = new Date();
-    const local = now.getTime() - now.getTimezoneOffset() * 60000;
-    return new Date(local).toISOString().split("T")[0];
+  /** Formats a Date as "YYYY-MM-DD" in local time. */
+  function toLocalISO(date) {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().split("T")[0];
   }
+
+  function todayISO() {
+    return toLocalISO(new Date());
+  }
+
+  /** Returns the ISO date N days from today. */
+  function daysFromTodayISO(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return toLocalISO(date);
+  }
+
+  /** Parses "YYYY-MM-DD" as a local date (avoids the UTC day shift). */
+  function parseISODate(value) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  function arabicDayName(isoDate) {
+    return ARABIC_DAY_NAMES[parseISODate(isoDate).getDay()];
+  }
+
+  /** The clinic opens on Saturday and Tuesday only, within 30 days. */
+  function isBookableDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    if (value < todayISO() || value > daysFromTodayISO(MAX_DAYS_AHEAD)) return false;
+    return BOOKING_DAYS.includes(parseISODate(value).getDay());
+  }
+
+  /* ==========================================================
+     Form values
+     ========================================================== */
 
   function getSelectedGender() {
     const checked = dom.form.querySelector('input[name="gender"]:checked');
     return checked ? checked.value : null;
-  }
-
-  /** True when the time is inside working hours and on a 30-minute slot. */
-  function isBookableTime(value) {
-    if (!/^\d{2}:\d{2}$/.test(value)) return false;
-    if (value < OPENING_TIME || value > CLOSING_TIME) return false;
-
-    const [, minutes] = value.split(":").map(Number);
-    return minutes % SLOT_MINUTES === 0;
   }
 
   function readFormValues() {
@@ -118,21 +155,18 @@
       name: dom.form.name.value.trim(),
       phone: dom.form.phone.value.trim(),
       date: dom.form.date.value,
-      time: dom.form.time.value,
       age: dom.form.age.value,
       gender: getSelectedGender(),
       address: dom.form.address.value.trim(),
-      email: dom.form.email.value.trim(),
       service: dom.form.service.value.trim(),
+      email: dom.form.email.value.trim(),
     };
   }
 
   /** Builds the JSON payload sent to n8n. */
   function buildPayload(values) {
     return {
-      event: "clinic_booking",
       ...values,
-      submittedAt: new Date().toLocaleString("ar-EG"),
       source: "QR-Code",
     };
   }
@@ -150,7 +184,7 @@
     }
   }
 
-  /** True for bodies the workflow sends on purpose (success, slot, validation). */
+  /** True for bodies the workflow sends on purpose (success, day full, duplicate). */
   function isWorkflowReply(reply) {
     return (
       Boolean(reply) &&
@@ -162,17 +196,13 @@
   async function deliverBooking(url, payload) {
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        // Skips ngrok's free-tier browser warning page (ERR_NGROK_6024)
-        "ngrok-skip-browser-warning": "clinic-booking-page",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
 
     const reply = await parseJsonOrNull(response);
 
-    // A "slot unavailable" or "validation" reply may come with a 4xx status,
+    // A "day full" or "validation" reply may come with a 4xx status,
     // but it is still a real answer from the workflow — keep it.
     if (!response.ok && !isWorkflowReply(reply)) {
       throw new WebhookError(response.status, reply);
@@ -254,59 +284,105 @@
       : SUBMIT_BUTTON_LABEL;
   }
 
-  /** Shows the success screen, preferring the workflow's own message. */
+  /** Shows the confirmation screen, highlighting the turn and expected time. */
   function showSuccess(payload, reply) {
     dom.successDetails.textContent = reply?.message
       ? reply.message
       : `يا هلا ${payload.name} 👋 هنتواصل معاك على ${payload.phone} ` +
-        `لتأكيد موعد يوم ${payload.date} الساعة ${payload.time}.`;
+        `لتأكيد حجزك يوم ${payload.date}.`;
+
+    setSummaryItem(dom.successTurn, reply?.turn ?? reply?.booking?.turn);
+    setSummaryItem(dom.successExpectedTime, reply?.expectedTime ?? reply?.booking?.expectedTime);
+
+    dom.successSummary.hidden = !hasVisibleItem(dom.successSummary);
+    dom.successHint.hidden = dom.successExpectedTime.parentElement.hidden;
+
     showSection("success");
   }
 
-  /** Shows the unavailable screen with clickable alternative times. */
-  function showUnavailable(reply) {
-    dom.unavailableDetails.textContent = reply?.message || FALLBACK_UNAVAILABLE_MESSAGE;
+  /** Shows the existing booking when the workflow flags a duplicate. */
+  function showDuplicate(reply) {
+    dom.duplicateDetails.textContent = reply?.message || FALLBACK_DUPLICATE_MESSAGE;
 
-    const suggestions = Array.isArray(reply?.suggestions) ? reply.suggestions : [];
-    renderSuggestions(suggestions);
+    setSummaryItem(dom.duplicateTurn, reply?.turn ?? reply?.booking?.turn);
+    setSummaryItem(dom.duplicateBookingId, reply?.bookingId ?? reply?.booking?.bookingId);
 
-    showSection("unavailable");
+    dom.duplicateSummary.hidden = !hasVisibleItem(dom.duplicateSummary);
+
+    showSection("duplicate");
   }
 
-  function renderSuggestions(suggestions) {
-    dom.suggestionsList.replaceChildren();
+  /** Shows the full-day screen with clickable alternative days. */
+  function showDayFull(reply) {
+    dom.dayFullDetails.textContent = reply?.message || FALLBACK_DAY_FULL_MESSAGE;
 
-    suggestions
-      .filter((slot) => slot && slot.time)
-      .forEach((slot) => {
+    const days = Array.isArray(reply?.availableDays) ? reply.availableDays : [];
+    renderAvailableDays(days);
+
+    showSection("dayFull");
+  }
+
+  function renderAvailableDays(days) {
+    dom.availableDaysList.replaceChildren();
+
+    days
+      .map(normalizeDay)
+      .filter(Boolean)
+      .forEach((day) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "suggestion-btn";
-        button.textContent = slot.label || slot.time;
-        button.addEventListener("click", () => chooseSuggestedTime(slot.time));
-        dom.suggestionsList.appendChild(button);
+        button.className = "day-btn";
+        button.textContent = describeDay(day);
+        button.addEventListener("click", () => chooseDay(day.date));
+        dom.availableDaysList.appendChild(button);
       });
 
-    dom.suggestionsBox.hidden = dom.suggestionsList.childElementCount === 0;
+    dom.availableDaysBox.hidden = dom.availableDaysList.childElementCount === 0;
   }
 
-  /** Applies a suggested slot and returns the patient to the form. */
-  function chooseSuggestedTime(time) {
-    dom.timeInput.value = time;
+  /** Accepts the day as an object or a bare "YYYY-MM-DD" string. */
+  function normalizeDay(day) {
+    if (typeof day === "string" && day !== "") return { date: day };
+    if (!day || typeof day !== "object") return null;
+
+    const date = day.date || day.value || day.iso;
+    return date ? { ...day, date } : null;
+  }
+
+  /** Builds a label like "السبت 2026-12-12 — فاضل 12 دور". */
+  function describeDay(day) {
+    const dateLabel =
+      day.label || `${day.dayName || arabicDayName(day.date)} ${day.date}`;
+    const remaining = day.remaining ?? day.remainingSlots ?? day.slotsLeft ?? day.availableSlots;
+
+    return remaining === undefined || remaining === null
+      ? dateLabel
+      : `${dateLabel} — فاضل ${remaining} دور`;
+  }
+
+  /** Applies a suggested day and returns the patient to the form. */
+  function chooseDay(dateISO) {
+    dom.dateInput.value = dateISO;
+    setFieldError("date", false);
     showSection("booking");
-    dom.timeInput.focus();
-    dom.timeInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    dom.dateInput.focus();
+    dom.dateInput.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  /** Shows the error screen, optionally with the workflow's validation message. */
   function showError(message) {
     dom.errorDetails.textContent = message || FALLBACK_ERROR_MESSAGE;
     showSection("error");
   }
 
-  /** True when the workflow rejected the slot and offered alternatives. */
-  function hasSuggestedSlots(reply) {
-    return Boolean(reply) && Array.isArray(reply.suggestions) && reply.suggestions.length > 0;
+  /** Fills one summary cell and hides it when the value is empty. */
+  function setSummaryItem(valueElement, value) {
+    const hasValue = value !== undefined && value !== null && String(value).trim() !== "";
+    valueElement.textContent = hasValue ? String(value) : "";
+    valueElement.parentElement.hidden = !hasValue;
+  }
+
+  function hasVisibleItem(container) {
+    return Array.from(container.children).some((child) => !child.hidden);
   }
 
   /* ==========================================================
@@ -334,8 +410,34 @@
      Event wiring
      ========================================================== */
 
-  function initDateMinLimit() {
+  function initDateLimits() {
     dom.dateInput.min = todayISO();
+    dom.dateInput.max = daysFromTodayISO(MAX_DAYS_AHEAD);
+  }
+
+  /** Chooses the screen that matches the workflow's reason. */
+  function routeReply(reply, payload) {
+    if (!reply) {
+      showSuccess(payload, null);
+      return;
+    }
+
+    if (reply.reason === "duplicate") {
+      showDuplicate(reply);
+      return;
+    }
+
+    if (reply.reason === "day_full" || reply.available === false) {
+      showDayFull(reply);
+      return;
+    }
+
+    if (reply.success === false) {
+      showError(reply.message);
+      return;
+    }
+
+    showSuccess(payload, reply);
   }
 
   async function handleSubmit(event) {
@@ -347,14 +449,7 @@
 
     try {
       const reply = await sendBooking(payload);
-
-      if (reply && (reply.available === false || hasSuggestedSlots(reply))) {
-        showUnavailable(reply);
-      } else if (reply && reply.success === false) {
-        showError(reply.message);
-      } else {
-        showSuccess(payload, reply);
-      }
+      routeReply(reply, payload);
     } catch (error) {
       console.error("Booking submission failed:", error);
       showError();
@@ -369,12 +464,13 @@
   }
 
   function init() {
-    initDateMinLimit();
+    initDateLimits();
 
     dom.form.addEventListener("submit", handleSubmit);
     dom.form.addEventListener("input", (event) => clearFieldError(event.target));
 
     document.getElementById("new-booking-button").addEventListener("click", handleReset);
+    document.getElementById("duplicate-done-button").addEventListener("click", handleReset);
     document.getElementById("edit-booking-button").addEventListener("click", () => showSection("booking"));
     document.getElementById("retry-button").addEventListener("click", () => showSection("booking"));
   }

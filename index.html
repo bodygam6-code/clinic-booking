@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
   <main class="container">
@@ -27,6 +27,8 @@
         <span class="page-header__step">🩺 تيجي العيادة</span>
       </div>
     </header>
+
+    <p class="page-notice">📅 الكشف السبت والثلاثاء من 3 م — والحجز بالدور (30 دور في اليوم)</p>
 
     <!-- نموذج الحجز -->
     <section class="card" id="booking-section" aria-label="نموذج الحجز">
@@ -49,14 +51,8 @@
         <div class="form__field">
           <label class="form__label" for="date">تاريخ الحجز <span class="form__required" aria-hidden="true">*</span></label>
           <input class="form__input" type="date" id="date" name="date" required>
-          <p class="form__error" data-error-for="date">اختر تاريخ حجز صحيح (اليوم أو بعده)</p>
-        </div>
-
-        <div class="form__field">
-          <label class="form__label" for="time">وقت الحجز <span class="form__required" aria-hidden="true">*</span></label>
-          <input class="form__input" type="time" id="time" name="time"
-                 min="10:00" max="19:30" step="1800" required>
-          <p class="form__error" data-error-for="time">المواعيد من 10:00 صباحًا حتى 7:30 مساءً، كل 30 دقيقة</p>
+          <p class="form__hint">الحجز متاح أيام السبت والثلاثاء فقط، خلال 30 يوم من النهارده</p>
+          <p class="form__error" data-error-for="date">العيادة بتشتغل السبت والثلاثاء بس</p>
         </div>
 
         <div class="form__field">
@@ -117,21 +113,55 @@
       <span class="screen__icon" aria-hidden="true">🎉</span>
       <h2 class="screen__title screen__title--success">تم تأكيد حجزك بنجاح!</h2>
       <p class="screen__details" id="success-details"></p>
+
+      <div class="booking-summary" id="success-summary" hidden>
+        <div class="booking-summary__item">
+          <span class="booking-summary__label">دورك رقم</span>
+          <span class="booking-summary__value" id="success-turn"></span>
+        </div>
+        <div class="booking-summary__item">
+          <span class="booking-summary__label">الوقت المتوقع</span>
+          <span class="booking-summary__value" id="success-expected-time"></span>
+        </div>
+      </div>
+
+      <p class="screen__hint" id="success-hint" hidden>تعال قبلها بربع ساعة</p>
+
       <button class="screen__action screen__action--secondary" type="button" id="new-booking-button">📋 حجز موعد آخر</button>
     </section>
 
-    <!-- شاشة الوقت غير متاح -->
-    <section class="card screen" id="unavailable-screen" aria-label="الوقت غير متاح" hidden>
-      <span class="screen__icon" aria-hidden="true">🕒</span>
-      <h2 class="screen__title screen__title--warning">الوقت ده مش متاح</h2>
-      <p class="screen__details" id="unavailable-details"></p>
+    <!-- شاشة اليوم مكتمل -->
+    <section class="card screen" id="day-full-screen" aria-label="اليوم مكتمل" hidden>
+      <span class="screen__icon" aria-hidden="true">📅</span>
+      <h2 class="screen__title screen__title--warning">اليوم ده اكتمل</h2>
+      <p class="screen__details" id="day-full-details"></p>
 
-      <div class="suggestions" id="suggestions-box" hidden>
-        <p class="suggestions__title">اختر ميعاد بديل:</p>
-        <div class="suggestions__list" id="suggestions-list"></div>
+      <div class="available-days" id="available-days-box" hidden>
+        <p class="available-days__title">اختار يوم بديل:</p>
+        <div class="available-days__list" id="available-days-list"></div>
       </div>
 
       <button class="screen__action" type="button" id="edit-booking-button">✏️ تعديل بيانات الحجز</button>
+    </section>
+
+    <!-- شاشة الحجز المكرر -->
+    <section class="card screen" id="duplicate-screen" aria-label="عندك حجز بالفعل" hidden>
+      <span class="screen__icon" aria-hidden="true">📌</span>
+      <h2 class="screen__title">عندك حجز بالفعل</h2>
+      <p class="screen__details" id="duplicate-details"></p>
+
+      <div class="booking-summary" id="duplicate-summary" hidden>
+        <div class="booking-summary__item">
+          <span class="booking-summary__label">دورك رقم</span>
+          <span class="booking-summary__value" id="duplicate-turn"></span>
+        </div>
+        <div class="booking-summary__item">
+          <span class="booking-summary__label">رقم الحجز</span>
+          <span class="booking-summary__value booking-summary__value--small" id="duplicate-booking-id"></span>
+        </div>
+      </div>
+
+      <button class="screen__action" type="button" id="duplicate-done-button">تمام</button>
     </section>
 
     <!-- شاشة الخطأ -->
@@ -145,6 +175,6 @@
     <footer class="page-footer">© العيادة — جميع الحقوق محفوظة</footer>
   </main>
 
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
