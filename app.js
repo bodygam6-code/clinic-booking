@@ -547,6 +547,9 @@
 
   function handleReset() {
     dom.form.reset();
+    // Hidden inputs keep their value on form.reset(), so clear the day explicitly.
+    dom.dateInput.value = "";
+    Object.keys(VALIDATION_RULES).forEach((field) => setFieldError(field, false));
     renderDayPicker();
     showSection("booking");
   }
